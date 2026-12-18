@@ -3,8 +3,6 @@ uniform sampler2D iTexture1;
 
 ///Original MM distance estimators
 
-float s1 = sin(iFracAng1), c1 = cos(iFracAng1), s2 = sin(iFracAng2), c2 = cos(iFracAng2);
-
 //##########################################
 //   Space folding
 //##########################################
@@ -35,12 +33,12 @@ float smoothmin(float a, float b, float k) {
 	z.z += a;
 }*/
 
-vec2 mp = vec2(-1.,1.);
-void mengerFold(inout vec4 z) 
+const vec2 mp = vec2(-1.0, 1.0);
+void mengerFold(inout vec4 z)
 {
-	z.xy += min(z.x - z.y, 0.0)*mp;
-	z.xz += min(z.x - z.z, 0.0)*mp;
-	z.yz += min(z.y - z.z, 0.0)*mp;
+	z.xy += min(z.x - z.y, 0.0) * mp;
+	z.xz += min(z.x - z.z, 0.0) * mp;
+	z.yz += min(z.y - z.z, 0.0) * mp;
 }
 
 void boxFold(inout vec4 z, vec3 r) {
@@ -72,61 +70,48 @@ float de_capsule(vec4 p, float h, float r) {
 //##########################################
 float de_fractal(vec4 p)
 {
-	mat2 rmZ = mat2(c1, s1, -s1, c1);
-	mat2 rmX = mat2(c2, s2, -s2, c2);
+	float s1 = sin(iFracAng1), c1 = cos(iFracAng1);
+	float s2 = sin(iFracAng2), c2 = cos(iFracAng2);
 	for (int i = 0; i < FRACTAL_ITER; ++i) {
 		p.xyz = abs(p.xyz);
-		p.xy *= rmZ;
+		p.xy = vec2(c1 * p.x + s1 * p.y, c1 * p.y - s1 * p.x);
 		mengerFold(p);
-		p.yz *= rmX;
+		p.yz = vec2(c2 * p.y + s2 * p.z, c2 * p.z - s2 * p.y);
 		p *= iFracScale;
 		p.xyz += iFracShift;
 	}
 	return de_box(p, vec3(6.0));
 }
-/*
-float de_fractal(vec4 p) 
-{
-	for (int i = 0; i < FRACTAL_ITER; ++i) {
-		p.xyz = abs(p.xyz);
-		rotZ(p, s1, c1);
-		mengerFold(p);
-		rotX(p, s2, c2);
-		p *= iFracScale;
-		p.xyz += iFracShift;
-	}
-	return de_box(p, vec3(6.0));
-}*/
 
-vec4 col_fractal(vec4 p) 
+vec4 col_fractal(vec4 p)
 {
 	vec3 orbit = vec3(0.0);
-	mat2 rmZ = mat2(c1, s1, -s1, c1); 
-	mat2 rmX = mat2(c2, s2, -s2, c2);
+	float s1 = sin(iFracAng1), c1 = cos(iFracAng1);
+	float s2 = sin(iFracAng2), c2 = cos(iFracAng2);
 	for (int i = 0; i < FRACTAL_ITER; ++i) {
 		p.xyz = abs(p.xyz);
-		p.xy *= rmZ; //rotation around z
+		p.xy = vec2(c1 * p.x + s1 * p.y, c1 * p.y - s1 * p.x);
 		mengerFold(p);
-		p.yz *= rmX; //rotation around x
+		p.yz = vec2(c2 * p.y + s2 * p.z, c2 * p.z - s2 * p.y);
 		p *= iFracScale;
 		p.xyz += iFracShift;
-		orbit = max(orbit, p.xyz*iFracCol);
+		orbit = max(orbit, p.xyz * iFracCol);
 	}
 	return vec4(orbit, de_box(p, vec3(6.0)));
 }
 
-float de_marble(vec4 p) 
+float de_marble(vec4 p)
 {
 	return de_sphere(p - vec4(iMarblePos, 0), iMarbleRad);
 }
 
-vec4 col_marble(vec4 p) 
+vec4 col_marble(vec4 p)
 {
 	vec4 col = vec4(0.5, 0.5, 0.5, de_sphere(p - vec4(iMarblePos, 0), iMarbleRad));
 	return col;
 }
 
-float de_flag(vec4 p) 
+float de_flag(vec4 p)
 {
 	vec3 f_pos = iFlagPos + vec3(1.5, 4, 0)*iFlagScale;
 	vec4 p_s = p/iMarbleRad;
@@ -141,7 +126,7 @@ float de_flag(vec4 p)
 	return d;
 }
 
-vec4 col_flag(vec4 p) 
+vec4 col_flag(vec4 p)
 {
 	vec3 f_pos = iFlagPos + vec3(1.5, 4, 0)*iFlagScale;
 	vec4 d_pos = p - vec4(f_pos, 0);
@@ -158,7 +143,7 @@ vec4 col_flag(vec4 p)
 	}
 }
 
-float de_scene(vec3 pos) 
+float de_scene(vec3 pos)
 {
 	vec4 p = vec4(pos,1.f);
 	float d = de_fractal(p);
@@ -167,7 +152,7 @@ float de_scene(vec3 pos)
 	return d;
 }
 
-vec4 col_scene(vec3 pos) 
+vec4 col_scene(vec3 pos)
 {
 	vec4 p = vec4(pos,1.f);
 	vec4 col = col_fractal(p);
@@ -185,11 +170,11 @@ void scene_material(vec3 pos, inout vec4 color, inout vec2 pbr, inout vec3 emiss
 	//DE_count = DE_count+1;
 	vec4 p = vec4(pos,1.f);
 	emission = vec3(0.);
-	
+
 	color = col_fractal(p);
 	vec4 color_f = col_flag(p);
 	vec4 color_m = col_marble(p);
-	
+
 	pbr = vec2(PBR_METALLIC, PBR_ROUGHNESS);
 	float reflection = 0;
 
@@ -198,20 +183,20 @@ void scene_material(vec3 pos, inout vec4 color, inout vec2 pbr, inout vec3 emiss
 		vec3 hfcol = 0.5*sin(vec3(3.,4.,5.)*color.xyz)+0.5;
 		emission = 20.*color.xyz*exp(-50.*clamp(pow(abs(length(hfcol-vec3(0.2,0.5,0.75))),2.),0.,1.));
 	}
-	
-	if (color_f.w < color.w) 
-	{ 
-		color = color_f; 
+
+	if (color_f.w < color.w)
+	{
+		color = color_f;
 		pbr = vec2(0.2,0.35);
 		if(FLAG_GLOW)
 		{
 			emission = 10.*color_f.xyz;
 		}
 	}
-	
-	if (color_m.w < color.w) 
-	{ 
-		color = color_m; 
+
+	if (color_m.w < color.w)
+	{
+		color = color_m;
 		color.w = 1.;
 		if(MARBLE_MODE <= 1)
 		{
@@ -221,7 +206,7 @@ void scene_material(vec3 pos, inout vec4 color, inout vec2 pbr, inout vec3 emiss
 		{
 			pbr = vec2(0.,0.35);
 		}
-		
+
 		reflection = 1;
 	}
 
@@ -243,8 +228,8 @@ vec3 calcNormalA(in vec3 pos, in float h)
 {
     vec4 e = vec4(0.0005,-0.0005, 1., -1);
     pos = pos - e.xxx;
-    return normalize(e.zww*DE( pos + e.xyy ) + 
-  			 		 e.wwz*DE( pos + e.yyx ) + 
-			  		 e.wzw*DE( pos + e.yxy ) + 
+    return normalize(e.zww*DE( pos + e.xyy ) +
+  			 		 e.wwz*DE( pos + e.yyx ) +
+			  		 e.wzw*DE( pos + e.yxy ) +
               		 e.zzz*h );
 }
